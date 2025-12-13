@@ -41,9 +41,12 @@ require_once SP_PLUGIN_DIR . 'includes/class-sp-license-api-client.php';
 require_once SP_PLUGIN_DIR . 'includes/class-sp-license-settings.php';
 require_once SP_PLUGIN_DIR . 'sp-plugin-updates.php';
 require_once SP_PLUGIN_DIR . 'includes/class-sp-pro-update-checker.php';
-
-// Feature gate (license + feature toggles)
 require_once SP_PLUGIN_DIR . 'includes/core/class-sp-feature-gate.php';
+
+// Modules loader
+require_once SP_PLUGIN_DIR . 'includes/core/class-sp-modules-loader.php';
+add_action( 'plugins_loaded', array( 'SP_Modules_Loader', 'init' ), 20 );
+
 
 // HARD ADMIN MENU GATE: block everything if license inactive
 add_action( 'admin_init', function () {
