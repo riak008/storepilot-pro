@@ -42,6 +42,36 @@ require_once SP_PLUGIN_DIR . 'includes/class-sp-license-settings.php';
 require_once SP_PLUGIN_DIR . 'sp-plugin-updates.php';
 require_once SP_PLUGIN_DIR . 'includes/class-sp-pro-update-checker.php';
 
+// Feature gate (license + feature toggles)
+require_once SP_PLUGIN_DIR . 'includes/core/class-sp-feature-gate.php';
+
+// HARD ADMIN MENU GATE: block everything if license inactive
+add_action( 'admin_init', function () {
+
+    if ( ! sp_is_license_valid() ) {
+
+        // Allow license-related pages always
+        $allowed_pages = array(
+            'storepilot-pro',
+            'storepilot-pro-license',
+            'storepilot-pro-features',
+        );
+
+        if ( isset( $_GET['page'] ) && in_array( $_GET['page'], $allowed_pages, true ) ) {
+            return;
+        }
+
+        // Block all other StorePilot admin access
+        if ( isset( $_GET['page'] ) && strpos( $_GET['page'], 'storepilot' ) !== false ) {
+            wp_die(
+                __( 'Please activate your StorePilot Pro license to access this feature.', 'storepilot-pro' ),
+                __( 'License Required', 'storepilot-pro' ),
+                array( 'response' => 403 )
+            );
+        }
+    }
+
+} );
 
 /**
  * Init plugin
@@ -60,6 +90,13 @@ function sp_init_plugin() {
     }
 }
 add_action( 'plugins_loaded', 'sp_init_plugin' );
+
+// Initialize feature flags option (only once)
+add_action( 'admin_init', function () {
+    if ( get_option( 'sp_pro_feature_flags', null ) === null ) {
+        update_option( 'sp_pro_feature_flags', array() );
+    }
+});
 
 /**
  * Cron callback for daily license check
@@ -80,7 +117,6 @@ function sp_cron_daily_license_check() {
     );
 
     if ( is_wp_error( $response ) ) {
-        // চাইলে error log করতে পারো
         return;
     }
 
@@ -124,15 +160,15 @@ function sp_admin_license_notice() {
 
     if ( empty( $license_data['license_key'] ) || empty( $license_data['secret_key'] ) ) {
         echo '<div class="notice notice-warning"><p>' .
-             esc_html__( 'StorePilot Pro is not activated. Please enter your license key.', 'storepilot-pro' ) .
-             '</p></div>';
-
+            esc_html__( 'StorePilot Pro is not activated. Please enter your license key.', 'storepilot-pro' ) .
+            '</p></div>';
         return;
     }
 
     if ( ! sp_is_license_valid() ) {
         echo '<div class="notice notice-error"><p>' .
-             esc_html__( 'Your StorePilot Pro license is inactive or expired. Some features may be disabled.', 'storepilot-pro' ) .
-             '</p></div>';
+            esc_html__( 'Your StorePilot Pro license is inactive or expired. Some features may be disabled.', 'storepilot-pro' ) .
+            '</p></div>';
     }
 }
+

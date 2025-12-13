@@ -5,7 +5,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class SP_License_Settings {
 
+    /**
+     * Register main and submenu pages.
+     */
     public function register_menu() {
+
+        // Always show main menu
         add_menu_page(
             __( 'StorePilot Pro', 'storepilot-pro' ),
             __( 'StorePilot Pro', 'storepilot-pro' ),
@@ -16,6 +21,7 @@ class SP_License_Settings {
             56
         );
 
+        // Always show License menu
         add_submenu_page(
             'storepilot-pro',
             __( 'License', 'storepilot-pro' ),
@@ -24,8 +30,30 @@ class SP_License_Settings {
             'storepilot-pro-license',
             array( $this, 'render_license_page' )
         );
+
+        // 🔒 Show other menus ONLY if license is valid
+        if ( function_exists( 'sp_is_license_valid' ) && sp_is_license_valid() ) {
+
+            add_submenu_page(
+                'storepilot-pro',
+                __( 'Features', 'storepilot-pro' ),
+                __( 'Features', 'storepilot-pro' ),
+                'manage_options',
+                'storepilot-pro-features',
+                array( $this, 'render_features_page' )
+            );
+
+            // future menus will come here
+            // Settings, Courier, Reports, etc.
+        }
+
+        // Handle feature toggle save
+        add_action( 'admin_init', array( $this, 'save_feature_settings' ) );
     }
 
+    /**
+     * Render the main dashboard page.
+     */
     public function render_main_page() {
         ?>
         <div class="wrap">
@@ -36,6 +64,9 @@ class SP_License_Settings {
         <?php
     }
 
+    /**
+     * Render the license settings page.
+     */
     public function render_license_page() {
         if ( ! current_user_can( 'manage_options' ) ) {
             return;
@@ -91,8 +122,8 @@ class SP_License_Settings {
                     $error = $response->get_error_message();
 
                     // Try to update local status from error text
-                    $license_data   = sp_get_license_data();
-                    $mapped_status  = $this->map_status_from_error_message( $error );
+                    $license_data  = sp_get_license_data();
+                    $mapped_status = $this->map_status_from_error_message( $error );
                     if ( $mapped_status ) {
                         $license_data['status']       = $mapped_status;
                         $license_data['last_checked'] = current_time( 'mysql' );
@@ -149,8 +180,8 @@ class SP_License_Settings {
                     $error = $response->get_error_message();
 
                     // Map error → local status (expired/cancelled/blocked/etc.)
-                    $license_data   = sp_get_license_data();
-                    $mapped_status  = $this->map_status_from_error_message( $error );
+                    $license_data  = sp_get_license_data();
+                    $mapped_status = $this->map_status_from_error_message( $error );
                     if ( $mapped_status ) {
                         $license_data['status']       = $mapped_status;
                         $license_data['last_checked'] = current_time( 'mysql' );
@@ -158,7 +189,7 @@ class SP_License_Settings {
                     }
                 } else {
                     if ( isset( $response['success'] ) && $response['success'] && ! empty( $response['data'] ) ) {
-                        $data         = $response['data'];
+                        $data          = $response['data'];
                         $license_data = sp_get_license_data();
 
                         // If reseller → domain specific status
@@ -295,7 +326,7 @@ class SP_License_Settings {
                         <td>
                             <div class="sp-license-input-copy-wrapper">
                                 <input type="text" name="license_key" id="license_key" class="regular-text"
-                                       value="<?php echo esc_attr( isset( $license_data['license_key'] ) ? $license_data['license_key'] : '' ); ?>" />
+                                         value="<?php echo esc_attr( isset( $license_data['license_key'] ) ? $license_data['license_key'] : '' ); ?>" />
                                 <button type="button" class="button sp-copy-btn" data-target="license_key">
                                     <?php esc_html_e( 'Copy', 'storepilot-pro' ); ?>
                                 </button>
@@ -309,7 +340,7 @@ class SP_License_Settings {
                         <td>
                             <div class="sp-license-input-copy-wrapper">
                                 <input type="password" name="secret_key" id="secret_key" class="regular-text"
-                                       value="<?php echo esc_attr( isset( $license_data['secret_key'] ) ? $license_data['secret_key'] : '' ); ?>" />
+                                         value="<?php echo esc_attr( isset( $license_data['secret_key'] ) ? $license_data['secret_key'] : '' ); ?>" />
                                 <button type="button" class="button sp-copy-btn" data-target="secret_key">
                                     <?php esc_html_e( 'Copy', 'storepilot-pro' ); ?>
                                 </button>
@@ -330,8 +361,8 @@ class SP_License_Settings {
             <h2><?php esc_html_e( 'License Status', 'storepilot-pro' ); ?></h2>
 
             <?php
-            $status           = isset( $license_data['status'] ) ? $license_data['status'] : '';
-            $status_label     = $status ? $status : __( 'unknown', 'storepilot-pro' );
+            $status            = isset( $license_data['status'] ) ? $license_data['status'] : '';
+            $status_label      = $status ? $status : __( 'unknown', 'storepilot-pro' );
             $status_css_class = 'sp-license-status-badge ';
 
             if ( 'active' === $status ) {
@@ -415,7 +446,6 @@ class SP_License_Settings {
 
             <script>
             (function(){
-                // English comments only inside code
                 // If there's an expiry timestamp (UTC Y-m-d H:i:s), convert to JS Date in UTC and show countdown in user's local timezone.
                 var expiresAt = "<?php echo esc_js( $expires_at_raw ); ?>";
                 if ( expiresAt ) {
@@ -504,21 +534,21 @@ class SP_License_Settings {
                                 <th><label for="sp_current_domain"><?php esc_html_e( 'Current Domain', 'storepilot-pro' ); ?></label></th>
                                 <td>
                                     <input type="text" id="sp_current_domain" name="sp_current_domain" class="regular-text"
-                                           value="<?php echo esc_attr( $current_domain_for_request ); ?>" />
+                                             value="<?php echo esc_attr( $current_domain_for_request ); ?>" />
                                 </td>
                             </tr>
                             <tr>
                                 <th><label for="sp_new_domain"><?php esc_html_e( 'New Domain', 'storepilot-pro' ); ?></label></th>
                                 <td>
                                     <input type="text" id="sp_new_domain" name="sp_new_domain" class="regular-text"
-                                           placeholder="newdomain.com or https://newdomain.com" />
+                                             placeholder="newdomain.com or https://newdomain.com" />
                                 </td>
                             </tr>
                             <tr>
                                 <th><label for="sp_contact_number"><?php esc_html_e( 'Contact Number (WhatsApp)', 'storepilot-pro' ); ?></label></th>
                                 <td>
                                     <input type="text" id="sp_contact_number" name="sp_contact_number" class="regular-text"
-                                           placeholder="+8801XXXXXXXXX" />
+                                             placeholder="+8801XXXXXXXXX" />
                                 </td>
                             </tr>
                         </table>
@@ -586,6 +616,90 @@ class SP_License_Settings {
         })();
         </script>
         <?php
+    }
+
+    /**
+     * Render Feature Toggle Page
+     */
+    public function render_features_page() {
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        // Extra safety: license must be active
+        if ( ! function_exists( 'sp_is_license_valid' ) || ! sp_is_license_valid() ) {
+            echo '<div class="notice notice-error"><p>' .
+                esc_html__( 'Please activate your license to manage features.', 'storepilot-pro' ) .
+                '</p></div>';
+            return;
+        }
+
+        $features = array(
+            'checkout_ux'      => __( 'Checkout & Admin UX', 'storepilot-pro' ),
+            'courier_hub'      => __( 'Courier Hub', 'storepilot-pro' ),
+            'incomplete_orders' => __( 'Incomplete Orders', 'storepilot-pro' ),
+            'risk_engine'      => __( 'Risk Engine', 'storepilot-pro' ),
+            'invoice_manager'  => __( 'Invoice & Labels', 'storepilot-pro' ),
+            'dashboard_reports' => __( 'Dashboard & Reports', 'storepilot-pro' ),
+        );
+
+        $options = get_option( 'sp_pro_feature_flags', array() );
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e( 'StorePilot Pro – Feature Management', 'storepilot-pro' ); ?></h1>
+
+            <form method="post">
+                <?php wp_nonce_field( 'sp_save_features_action', 'sp_save_features_nonce' ); ?>
+
+                <table class="form-table">
+                    <?php foreach ( $features as $key => $label ) : ?>
+                        <tr>
+                            <th scope="row"><?php echo esc_html( $label ); ?></th>
+                            <td>
+                                <label>
+                                    <input type="checkbox"
+                                             name="sp_features[<?php echo esc_attr( $key ); ?>]"
+                                             value="1"
+                                             <?php checked( ! empty( $options[ $key ] ) ); ?> />
+                                    <?php esc_html_e( 'Enable', 'storepilot-pro' ); ?>
+                                </label>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </table>
+
+                <?php submit_button( __( 'Save Features', 'storepilot-pro' ) ); ?>
+            </form>
+        </div>
+        <?php
+    }
+
+    /**
+     * Save feature toggle settings
+     */
+    public function save_feature_settings() {
+
+        if ( ! isset( $_POST['sp_save_features_nonce'] ) ) {
+            return;
+        }
+
+        if ( ! wp_verify_nonce( $_POST['sp_save_features_nonce'], 'sp_save_features_action' ) ) {
+            return;
+        }
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        $features = isset( $_POST['sp_features'] ) ? (array) $_POST['sp_features'] : array();
+        $clean    = array();
+
+        foreach ( $features as $key => $value ) {
+            $clean[ sanitize_key( $key ) ] = 1;
+        }
+
+        update_option( 'sp_pro_feature_flags', $clean );
     }
 
     /**
